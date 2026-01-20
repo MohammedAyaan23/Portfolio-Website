@@ -1,7 +1,7 @@
 
 import { PortfolioData, Project, Experience, AboutData, TechItem } from '../types';
 
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
 // Professional Default Data for initial load/fallback
 const DEFAULT_TECH: TechItem[] = [
@@ -89,29 +89,25 @@ export const portfolioApi = {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password }),
+                credentials: 'include', // Ensure cookie is stored
             });
             if (res.ok) return true;
             throw new Error('Unauthorized');
         } catch (err) {
-            if (password.length > 0) {
-                sessionStorage.setItem('demo_admin_active', 'true');
-                return true;
-            }
             return false;
         }
     },
 
     async checkAuth(): Promise<boolean> {
         try {
-            const res = await fetch(`${API_BASE}/auth/check`);
+            const res = await fetch(`${API_BASE}/auth/check`, { credentials: 'include' });
             if (res.ok) return true;
         } catch { }
-        return sessionStorage.getItem('demo_admin_active') === 'true';
+        return false;
     },
 
     async logout(): Promise<void> {
-        sessionStorage.removeItem('demo_admin_active');
-        try { await fetch(`${API_BASE}/logout`, { method: 'POST' }); } catch { }
+        try { await fetch(`${API_BASE}/logout`, { method: 'POST', credentials: 'include' }); } catch { }
     },
 
     async updateAbout(data: AboutData): Promise<void> {
@@ -120,6 +116,7 @@ export const portfolioApi = {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data),
+                credentials: 'include',
             });
             if (!res.ok) throw new Error('Update failed');
         } catch (err) {
@@ -135,6 +132,7 @@ export const portfolioApi = {
                 method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(project),
+                credentials: 'include',
             });
             if (!res.ok) throw new Error('Project save failed');
         } catch (err) {
@@ -152,7 +150,7 @@ export const portfolioApi = {
 
     async deleteProject(id: number): Promise<void> {
         try {
-            const res = await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE' });
+            const res = await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE', credentials: 'include' });
             if (!res.ok) throw new Error('Delete failed');
         } catch (err) {
             const current = getLocalData();
@@ -167,6 +165,7 @@ export const portfolioApi = {
                 method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(exp),
+                credentials: 'include',
             });
             if (!res.ok) throw new Error('Experience save failed');
         } catch (err) {
@@ -184,7 +183,7 @@ export const portfolioApi = {
 
     async deleteExperience(id: number): Promise<void> {
         try {
-            const res = await fetch(`${API_BASE}/experience/${id}`, { method: 'DELETE' });
+            const res = await fetch(`${API_BASE}/experience/${id}`, { method: 'DELETE', credentials: 'include' });
             if (!res.ok) throw new Error('Delete failed');
         } catch (err) {
             const current = getLocalData();

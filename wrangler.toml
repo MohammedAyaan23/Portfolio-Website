@@ -1,12 +1,12 @@
 
 name = "portfolio-api"
-main = "worker.ts"
+main = "workers.ts"
 compatibility_date = "2024-01-01"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "portfolio_db"
-database_id = "your-database-id-here"
+database_id = "114749f5-b14a-442f-bcb5-a6bb7f570dec"
 
 [vars]
 # Add MASTER_KEY and JWT_SECRET via `wrangler secret put` 

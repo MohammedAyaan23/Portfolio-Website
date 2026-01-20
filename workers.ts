@@ -12,7 +12,7 @@ interface D1Database {
 interface D1PreparedStatement {
     bind(...values: any[]): D1PreparedStatement;
     first<T = any>(column?: string): Promise<T | null>;
-    run<T = any>(): Promise<any>;
+    run(): Promise<any>;
     all<T = any>(): Promise<{ results: T[] }>;
 }
 
@@ -40,9 +40,23 @@ export default {
         const path = url.pathname;
         const method = request.method;
 
+        // CORS configuration - reflect the origin to allow credentials
+        const origin = request.headers.get('Origin') || '*';
+        const corsHeaders = {
+            'Access-Control-Allow-Origin': origin,
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Access-Control-Allow-Credentials': 'true',
+        };
+
+        // Handle CORS preflight requests
+        if (method === 'OPTIONS') {
+            return new Response(null, { headers: corsHeaders });
+        }
+
         // Helper for CORS & JSON
         const json = (data: any, status = 200) => new Response(JSON.stringify(data), {
-            status, headers: { 'Content-Type': 'application/json' }
+            status, headers: { 'Content-Type': 'application/json', ...corsHeaders }
         });
 
         // --- AUTH CHECK HELPERS ---
@@ -65,7 +79,11 @@ export default {
                     techStack: JSON.parse(about.tech_stack as string)
                 },
                 projects: projects.results.map(p => ({
-                    ...p,
+                    id: p.id,
+                    title: p.title,
+                    description: p.description,
+                    imageUrl: p.image_url as string,
+                    repoUrl: p.repo_url as string,
                     techStack: JSON.parse(p.tech_stack as string)
                 })),
                 experience: experience.results.map(e => ({
@@ -82,12 +100,21 @@ export default {
                 return new Response(JSON.stringify({ success: true }), {
                     status: 200,
                     headers: {
-                        'Set-Cookie': `auth_token=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600`,
-                        'Content-Type': 'application/json'
+                        'Set-Cookie': `auth_token=${token}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=3600`,
+                        'Content-Type': 'application/json',
+                        ...corsHeaders
                     }
                 });
             }
-            return json({ error: 'Unauthorized' }, 401);
+            return json({
+                error: 'Unauthorized',
+                debug: {
+                    receivedPtr: password ? 'exists' : 'null',
+                    receivedLen: password?.length,
+                    storedLen: env.MASTER_KEY?.length,
+                    isMatch: password === env.MASTER_KEY
+                }
+            }, 401);
         }
 
         if (path === '/api/auth/check') {
