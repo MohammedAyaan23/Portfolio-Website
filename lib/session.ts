@@ -1,7 +1,7 @@
 // Signed admin sessions for the Worker. A session is "<expiry>.<signature>", and only
 // someone who knows JWT_SECRET can produce a valid signature.
 
-export const SESSION_SECONDS = 3600;
+const SESSION_SECONDS = 3600;
 
 const encoder = new TextEncoder();
 

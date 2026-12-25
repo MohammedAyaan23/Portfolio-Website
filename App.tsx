@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PortfolioData, Project, Experience, AboutData } from './types';
-import { portfolioApi } from './services/api';
+import { portfolioApi, SessionExpiredError } from './services/api';
 import { startScrollScene } from './lib/scrollScene';
 import { AdminModal } from './components/AdminModal';
 import { AddButton, EditControls } from './components/AdminControls';
@@ -16,6 +16,7 @@ const App: React.FC = () => {
     const [data, setData] = useState<PortfolioData | null>(null);
     const [isAdmin, setIsAdmin] = useState(false);
     const [showAdminModal, setShowAdminModal] = useState(false);
+    const [saveError, setSaveError] = useState('');
 
     // Editing states
     const [editingAbout, setEditingAbout] = useState(false);
@@ -66,54 +67,50 @@ const App: React.FC = () => {
     }, [fetchData]);
 
     const handleLogin = async (password: string) => {
-        const success = await portfolioApi.login(password);
-        if (success) {
-            setIsAdmin(true);
-            setShowAdminModal(false);
-            fetchData(); // Refresh data to ensure we have latest
-        } else {
-            throw new Error('Invalid');
-        }
+        await portfolioApi.login(password);
+        setIsAdmin(true);
+        setSaveError('');
+        setShowAdminModal(false);
+        fetchData(); // Refresh data to ensure we have latest
     };
 
-    const handleLogout = async () => {
-        await portfolioApi.logout();
+    const handleLogout = () => {
+        portfolioApi.logout();
         setIsAdmin(false);
+        setSaveError('');
         setEditingAbout(false);
         setEditingProject(null);
         setEditingExperience(null);
     };
 
-    const handleUpdateAbout = async (updated: AboutData) => {
-        await portfolioApi.updateAbout(updated);
-        setEditingAbout(false);
-        fetchData();
-    };
-
-    const handleSaveProject = async (p: Partial<Project>) => {
-        await portfolioApi.upsertProject(p);
-        setEditingProject(null);
-        fetchData();
-    };
-
-    const handleSaveExperience = async (e: Partial<Experience>) => {
-        await portfolioApi.upsertExperience(e);
-        setEditingExperience(null);
-        fetchData();
-    };
-
-    const handleDeleteProject = async (id: number) => {
-        if (confirm('Delete this project?')) {
-            await portfolioApi.deleteProject(id);
+    // The editor only closes after a successful save, so nothing typed is lost on failure.
+    const save = async (send: () => Promise<void>, closeEditor?: () => void) => {
+        try {
+            await send();
+            setSaveError('');
+            closeEditor?.();
             fetchData();
+        } catch (err) {
+            setSaveError(err instanceof Error ? err.message : 'Nothing was saved.');
+            if (err instanceof SessionExpiredError) setShowAdminModal(true);
         }
     };
 
-    const handleDeleteExperience = async (id: number) => {
-        if (confirm('Delete this experience entry?')) {
-            await portfolioApi.deleteExperience(id);
-            fetchData();
-        }
+    const handleUpdateAbout = (about: AboutData) =>
+        save(() => portfolioApi.updateAbout(about), () => setEditingAbout(false));
+
+    const handleSaveProject = (project: Partial<Project>) =>
+        save(() => portfolioApi.upsertProject(project), () => setEditingProject(null));
+
+    const handleSaveExperience = (exp: Partial<Experience>) =>
+        save(() => portfolioApi.upsertExperience(exp), () => setEditingExperience(null));
+
+    const handleDeleteProject = (id: number) => {
+        if (confirm('Delete this project?')) save(() => portfolioApi.deleteProject(id));
+    };
+
+    const handleDeleteExperience = (id: number) => {
+        if (confirm('Delete this experience entry?')) save(() => portfolioApi.deleteExperience(id));
     };
 
     return (
@@ -123,10 +120,10 @@ const App: React.FC = () => {
             <div className="layer-grain" />
             <canvas ref={canvasRef} className="layer-cloud" aria-hidden="true" />
 
-            <AdminModal isOpen={showAdminModal} onClose={() => setShowAdminModal(false)} onLogin={handleLogin} />
+            <AdminModal isOpen={showAdminModal} onClose={() => setShowAdminModal(false)} onLogin={handleLogin} notice={saveError} />
             {isAdmin && (
-                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-4 whitespace-nowrap rounded-full bg-sec text-bg pl-5 pr-2 py-2 text-sm font-semibold">
-                    <span>Admin mode</span>
+                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-4 w-max max-w-[92vw] rounded-3xl bg-sec text-bg pl-5 pr-2 py-2 text-sm font-semibold">
+                    <span role="status">{saveError || 'Admin mode'}</span>
                     <button onClick={handleLogout} className="px-4 min-h-[36px] rounded-full bg-bg text-ink">Exit</button>
                 </div>
             )}

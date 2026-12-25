@@ -7,7 +7,7 @@ const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 const ICONS = 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons';
 const tech = (name: string, icon = ''): TechItem => ({ name, iconUrl: icon && `${ICONS}/${icon}/${icon}-original.svg` });
 
-const MOCK_DATA: PortfolioData = {
+const FALLBACK_DATA: PortfolioData = {
     about: {
         id: 1,
         intro: [
@@ -78,132 +78,65 @@ const MOCK_DATA: PortfolioData = {
     ],
 };
 
-// Helper to manage local storage for mock mode
-const getLocalData = (): PortfolioData => {
-    const stored = localStorage.getItem('portfolio_mock_data');
-    return stored ? JSON.parse(stored) : MOCK_DATA;
-};
+// The API is on another domain, where browsers may block cookies, so the login token is
+// sent in a header instead. It is forgotten when the tab closes.
+const TOKEN_KEY = 'admin_token';
 
-const saveLocalData = (data: PortfolioData) => {
-    localStorage.setItem('portfolio_mock_data', JSON.stringify(data));
-};
+async function request(path: string, method = 'GET', body?: unknown): Promise<Response> {
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    return fetch(`${API_BASE}${path}`, {
+        method,
+        headers: {
+            ...(body !== undefined && { 'Content-Type': 'application/json' }),
+            ...(token && { Authorization: `Bearer ${token}` }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch(() => {
+        throw new Error('Could not reach the server. Check your connection and try again.');
+    });
+}
+
+/** Sends a change and throws a readable error if it was not saved. */
+async function change(path: string, method: string, body?: unknown): Promise<void> {
+    const res = await request(path, method, body);
+    if (res.status === 401) throw new SessionExpiredError();
+    if (!res.ok) throw new Error(`The server refused the change (error ${res.status}). Nothing was saved.`);
+}
+
+export class SessionExpiredError extends Error {
+    constructor() {
+        super('Your session has expired. Log in again, then save.');
+    }
+}
 
 export const portfolioApi = {
     async fetchAll(): Promise<PortfolioData> {
         try {
-            const res = await fetch(`${API_BASE}/content`);
-            if (!res.ok) throw new Error('Network response was not ok');
+            const res = await request('/content');
+            if (!res.ok) throw new Error(`Content request failed: ${res.status}`);
             return await res.json();
         } catch (err) {
-            return getLocalData();
+            console.warn('Showing built-in content.', err);
+            return FALLBACK_DATA;
         }
     },
 
-    async login(password: string): Promise<boolean> {
-        try {
-            const res = await fetch(`${API_BASE}/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ password }),
-                credentials: 'include', // Ensure cookie is stored
-            });
-            if (res.ok) return true;
-            throw new Error('Unauthorized');
-        } catch (err) {
-            return false;
-        }
+    async login(password: string): Promise<void> {
+        const res = await request('/login', 'POST', { password });
+        if (res.status === 401) throw new Error('Invalid master key');
+        if (!res.ok) throw new Error(`Login is not available (error ${res.status}).`);
+        sessionStorage.setItem(TOKEN_KEY, (await res.json()).token);
     },
 
     async checkAuth(): Promise<boolean> {
-        try {
-            const res = await fetch(`${API_BASE}/auth/check`, { credentials: 'include' });
-            if (res.ok) return true;
-        } catch { }
-        return false;
+        if (!sessionStorage.getItem(TOKEN_KEY)) return false;
+        return request('/auth/check').then((res) => res.ok, () => false);
     },
 
-    async logout(): Promise<void> {
-        try { await fetch(`${API_BASE}/logout`, { method: 'POST', credentials: 'include' }); } catch { }
-    },
-
-    async updateAbout(data: AboutData): Promise<void> {
-        try {
-            const res = await fetch(`${API_BASE}/about`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-                credentials: 'include',
-            });
-            if (!res.ok) throw new Error('Update failed');
-        } catch (err) {
-            const current = getLocalData();
-            saveLocalData({ ...current, about: data });
-        }
-    },
-
-    async upsertProject(project: Partial<Project>): Promise<void> {
-        try {
-            const method = project.id ? 'PUT' : 'POST';
-            const res = await fetch(`${API_BASE}/projects`, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(project),
-                credentials: 'include',
-            });
-            if (!res.ok) throw new Error('Project save failed');
-        } catch (err) {
-            const current = getLocalData();
-            let updatedProjects;
-            if (project.id) {
-                updatedProjects = current.projects.map(p => p.id === project.id ? { ...p, ...project } as Project : p);
-            } else {
-                const newProject = { ...project, id: Date.now() } as Project;
-                updatedProjects = [newProject, ...current.projects];
-            }
-            saveLocalData({ ...current, projects: updatedProjects });
-        }
-    },
-
-    async deleteProject(id: number): Promise<void> {
-        try {
-            const res = await fetch(`${API_BASE}/projects/${id}`, { method: 'DELETE', credentials: 'include' });
-            if (!res.ok) throw new Error('Delete failed');
-        } catch (err) {
-            const current = getLocalData();
-            saveLocalData({ ...current, projects: current.projects.filter(p => p.id !== id) });
-        }
-    },
-
-    async upsertExperience(exp: Partial<Experience>): Promise<void> {
-        try {
-            const method = exp.id ? 'PUT' : 'POST';
-            const res = await fetch(`${API_BASE}/experience`, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(exp),
-                credentials: 'include',
-            });
-            if (!res.ok) throw new Error('Experience save failed');
-        } catch (err) {
-            const current = getLocalData();
-            let updatedExperience;
-            if (exp.id) {
-                updatedExperience = current.experience.map(e => e.id === exp.id ? { ...e, ...exp } as Experience : e);
-            } else {
-                const newExp = { ...exp, id: Date.now() } as Experience;
-                updatedExperience = [newExp, ...current.experience];
-            }
-            saveLocalData({ ...current, experience: updatedExperience });
-        }
-    },
-
-    async deleteExperience(id: number): Promise<void> {
-        try {
-            const res = await fetch(`${API_BASE}/experience/${id}`, { method: 'DELETE', credentials: 'include' });
-            if (!res.ok) throw new Error('Delete failed');
-        } catch (err) {
-            const current = getLocalData();
-            saveLocalData({ ...current, experience: current.experience.filter(e => e.id !== id) });
-        }
-    }
+    logout: () => sessionStorage.removeItem(TOKEN_KEY),
+    updateAbout: (data: AboutData) => change('/about', 'PUT', data),
+    upsertProject: (project: Partial<Project>) => change('/projects', project.id ? 'PUT' : 'POST', project),
+    deleteProject: (id: number) => change(`/projects/${id}`, 'DELETE'),
+    upsertExperience: (exp: Partial<Experience>) => change('/experience', exp.id ? 'PUT' : 'POST', exp),
+    deleteExperience: (id: number) => change(`/experience/${id}`, 'DELETE'),
 };

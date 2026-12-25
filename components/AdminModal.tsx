@@ -6,9 +6,11 @@ interface AdminModalProps {
     isOpen: boolean;
     onClose: () => void;
     onLogin: (password: string) => Promise<void>;
+    /** Why the login is needed, if a save just failed */
+    notice?: string;
 }
 
-export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onLogin }) => {
+export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onLogin, notice }) => {
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -21,9 +23,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onLogin
         setError('');
         try {
             await onLogin(password);
+            setPassword('');
             onClose();
         } catch (err) {
-            setError('Invalid master key');
+            setError(err instanceof Error ? err.message : 'Login failed');
         } finally {
             setLoading(false);
         }
@@ -44,7 +47,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ isOpen, onClose, onLogin
                         <Icons.Lock />
                     </div>
                     <h2 className="text-xl font-bold">Admin Authentication</h2>
-                    <p className="text-sm text-muted mt-2">Enter your master access key</p>
+                    <p className="text-sm text-muted mt-2">{notice || 'Enter your master access key'}</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
