@@ -2,10 +2,249 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer utilities {
-  .glass-card {
-    background: rgba(30, 41, 59, 0.7);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
+/* Cocoa palette, as RGB channels so Tailwind can add opacity. */
+:root {
+    --bg: 33 23 20;
+    --bg2: 58 40 34;
+    --muted: 211 191 179;
+    --text: 239 229 221;
+    --ink: 255 248 240;
+    --ac: 159 216 190;
+    --onac: 16 39 29;
+    --sec: 247 177 132;
+    /* Current page background, blended between sections by lib/scrollScene.ts */
+    --cur: rgb(var(--bg));
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 72px;
+}
+
+body {
+    margin: 0;
+    background: rgb(var(--bg));
+    color: rgb(var(--text));
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Fixed layers behind the content */
+.layer-base,
+.layer-grain,
+.layer-cloud {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.layer-base {
+    z-index: 0;
+    background: var(--cur);
+}
+
+.layer-flood {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 0;
+    background: rgb(var(--ac));
+    transform-origin: 50% 0;
+}
+
+.layer-grain {
+    z-index: 2;
+    opacity: 0.07;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .9 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.layer-cloud {
+    z-index: 2;
+}
+
+.page {
+    position: relative;
+    z-index: 3;
+    overflow-x: clip;
+}
+
+.site-nav {
+    background: var(--cur);
+}
+
+.site-nav a[aria-current='true'] {
+    color: rgb(var(--ac));
+}
+
+.panel {
+    background: rgb(var(--bg2));
+    border: 1px solid rgb(var(--ink) / 0.17);
+}
+
+/* Empty space that the dot cloud fills */
+.anchor {
+    height: min(86vw, 360px);
+}
+
+@media (min-width: 1024px) {
+    .anchor {
+        height: min(66vh, 560px);
+    }
+}
+
+@media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+    .pin {
+        min-height: 190vh;
+    }
+
+    .pin > article {
+        position: sticky;
+        top: 0;
+        min-height: 100vh;
+        padding-top: 64px;
+        padding-bottom: 0;
+    }
+}
+
+/* Name */
+.ln {
+    display: block;
+    overflow: hidden;
+    padding: 0.06em 0.06em 0.14em 0;
+    margin-bottom: -0.16em;
+    white-space: nowrap;
+}
+
+.ch {
+    display: inline-block;
+    animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i) * 45ms + 100ms);
+}
+
+@keyframes rise {
+    from {
+        transform: translateY(110%) rotate(8deg);
+    }
+}
+
+/* Reveal on scroll */
+.up {
+    opacity: 0;
+    transform: translateY(36px);
+}
+
+.up.in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.7s ease var(--d, 0ms), transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--d, 0ms);
+}
+
+.w {
+    opacity: 0.22;
+    transition: opacity 0.25s;
+}
+
+.w.on {
+    opacity: 1;
+}
+
+.hl {
+    padding-bottom: 3px;
+    background: linear-gradient(rgb(var(--sec)), rgb(var(--sec))) 0 100% / 0 3px no-repeat;
+    color: rgb(var(--ink));
+    font-weight: 600;
+}
+
+.up.in .hl {
+    background-size: 100% 3px;
+    transition: background-size 0.9s ease 0.5s;
+}
+
+/* Experience timeline */
+.job::before,
+.job::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: -10px;
+    width: 2px;
+    background: rgb(var(--ink) / 0.18);
+}
+
+.job::after {
+    background: rgb(var(--ac));
+    transform: scaleY(var(--g, 1));
+    transform-origin: top;
+}
+
+.dot {
+    position: absolute;
+    left: -7px;
+    top: 4px;
+    z-index: 1;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgb(var(--ac));
+    transform: scale(0.4);
+    transition: transform 0.4s;
+}
+
+.dot.in {
+    transform: none;
+}
+
+/* Links and buttons */
+.magnetic {
+    transition: transform 0.25s ease-out, filter 0.2s;
+}
+
+.magnetic:hover {
+    filter: brightness(1.08);
+}
+
+.underline-link span {
+    padding-bottom: 3px;
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+    transition: background-size 0.3s;
+}
+
+.underline-link:hover span {
+    background-size: 100% 2px;
+}
+
+:focus-visible {
+    outline: 3px solid rgb(var(--sec));
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+#contact :focus-visible {
+    outline-color: rgb(var(--onac));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .up,
+    .w,
+    .dot {
+        opacity: 1;
+        transform: none;
+    }
+
+    .hl {
+        background-size: 100% 3px;
+    }
 }

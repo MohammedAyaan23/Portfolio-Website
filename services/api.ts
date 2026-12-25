@@ -3,63 +3,79 @@ import { PortfolioData, Project, Experience, AboutData, TechItem } from '../type
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
-// Professional Default Data for initial load/fallback
-const DEFAULT_TECH: TechItem[] = [
-    { name: 'React', iconUrl: 'https://raw.githubusercontent.com/devicons/devicon/master/icons/react/react-original.svg' },
-    { name: 'TypeScript', iconUrl: 'https://raw.githubusercontent.com/devicons/devicon/master/icons/typescript/typescript-original.svg' },
-    { name: 'Tailwind CSS', iconUrl: 'https://raw.githubusercontent.com/devicons/devicon/master/icons/tailwindcss/tailwindcss-original.svg' },
-    { name: 'Cloudflare', iconUrl: 'https://raw.githubusercontent.com/devicons/devicon/master/icons/cloudflare/cloudflare-original.svg' },
-    { name: 'Go', iconUrl: 'https://raw.githubusercontent.com/devicons/devicon/master/icons/go/go-original.svg' },
-];
+// Shown when the content API cannot be reached.
+const ICONS = 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons';
+const tech = (name: string, icon = ''): TechItem => ({ name, iconUrl: icon && `${ICONS}/${icon}/${icon}-original.svg` });
 
 const MOCK_DATA: PortfolioData = {
     about: {
         id: 1,
-        intro: "I am a Senior Frontend Engineer with over 8 years of experience building scalable web applications. My focus is on creating performant, accessible, and beautiful user interfaces using modern technologies like React, TypeScript, and Cloudflare Workers.\n\nI love solving complex problems and turning them into simple, elegant designs that provide a seamless user experience.",
-        techStack: DEFAULT_TECH
+        intro: [
+            "I'm a backend engineer who loves building systems that actually work at scale, and bringing traditional software engineering together with modern AI.",
+            "I've spent over 2 years working with Python and a year with Go, designing serverless architectures and managing high-traffic systems. What excites me most is integrating LLMs into production, fine-tuning models with LoRA and QLoRA, and building RAG systems that are practical and fast.",
+            "I'm always looking to connect with teams working where scalable infrastructure meets applied AI.",
+        ].join('\n'),
+        techStack: [
+            tech('Python', 'python'), tech('Golang', 'go'), tech('TypeScript', 'typescript'),
+            tech('FastAPI', 'fastapi'), tech('Flask'), tech('Echo'), tech('PostgreSQL', 'postgresql'), tech('AWS'),
+            tech('PyTorch', 'pytorch'), tech('TensorFlow', 'tensorflow'), tech('HuggingFace'), tech('Scikit-Learn', 'scikitlearn'),
+            tech('React', 'react'), tech('ViteJS', 'vitejs'),
+        ],
     },
     projects: [
         {
-            id: 1,
-            title: "CloudAnalytics Pro",
-            description: "A real-time data visualization platform for monitoring cloud infrastructure. Built with React and high-performance charting libraries.",
-            imageUrl: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=800",
-            repoUrl: "https://github.com/example/cloud-analytics",
-            techStack: [DEFAULT_TECH[0], DEFAULT_TECH[1], DEFAULT_TECH[3]]
+            id: 2,
+            title: 'Nebula Message',
+            description: [
+                'A real-time messaging app with a backend written in Go.',
+                'Live chat over WebSockets, with history in PostgreSQL',
+                'Sign-in with JWT access and refresh tokens',
+                'A custom rate-limiting proxy using a token bucket',
+                'Live: https://nebula-chat-az8d.onrender.com/',
+            ].join('\n'),
+            imageUrl: '/projects/Nebula_Message.png',
+            repoUrl: 'https://github.com/MohammedAyaan23/Messge-App-Name-Not-Yet-Finalized',
+            techStack: [tech('React', 'react'), tech('Golang', 'go'), tech('TypeScript', 'typescript'), tech('Docker', 'docker')],
         },
         {
-            id: 2,
-            title: "SecureAuth Worker",
-            description: "An edge-computing authentication middleware for Cloudflare Workers, providing sub-10ms JWT validation.",
-            imageUrl: "https://images.unsplash.com/photo-1558494949-ef010cbdcc48?auto=format&fit=crop&q=80&w=800",
-            repoUrl: "https://github.com/example/secure-auth",
-            techStack: [DEFAULT_TECH[2], DEFAULT_TECH[3], DEFAULT_TECH[4]]
-        }
+            id: 1,
+            title: 'RAG CLI',
+            description: [
+                'Ask questions about your own text files from the command line.',
+                'Loads .txt files into a Chroma vector database',
+                'An interactive ask mode, so you can keep asking',
+                'Async-safe queries and optional metadata',
+            ].join('\n'),
+            imageUrl: '/projects/RAG_CLI.png',
+            repoUrl: 'https://github.com/MohammedAyaan23/RAG-Agent',
+            techStack: [tech('Python', 'python'), tech('asyncio'), tech('Google ADK'), tech('Grok')],
+        },
     ],
     experience: [
         {
-            id: 1,
-            company: "Edge Solutions",
-            role: "Lead Frontend Engineer",
-            duration: "2021 - Present",
+            id: 2,
+            company: 'Qu Delta Studios',
+            role: 'SDE',
+            duration: 'November 2025 to present',
             contributions: [
-                "Architected a design system used by 50+ developers, reducing time-to-market by 30%.",
-                "Optimized frontend bundle size by 45% through aggressive code-splitting and tree-shaking.",
-                "Mentored junior engineers and established best practices for TypeScript usage."
-            ]
+                'Redesigned the AI interview response pipeline around streaming, to **significantly reduce end-to-end latency**.',
+                'Built **real-time audio processing** with Google Cloud Speech-to-Text, so questions are generated during live interviews.',
+                'Streamed LLM output as **near-instant audio responses** over WebSockets.',
+            ],
         },
         {
-            id: 2,
-            company: "Innovate Tech",
-            role: "Senior Software Engineer",
-            duration: "2018 - 2021",
+            id: 1,
+            company: 'FIS Clouds',
+            role: 'Associate Software Engineer',
+            duration: 'July to October 2025',
             contributions: [
-                "Developed a custom React-based CRM that handled over 100k daily active users.",
-                "Implemented end-to-end testing with Playwright, increasing code coverage to 92%.",
-                "Migrated legacy codebase from Flow to TypeScript."
-            ]
-        }
-    ]
+                'Redesigned a file-staging REST API around async workflows, **cutting manual effort by 75%** for data engineers.',
+                'Built an LLM-powered schema parser for Excel-to-SQLX conversion, taking code generation **from 30 minutes to 2** per file at about 75% accuracy.',
+                'Led the chatbot migration from Amazon Lex to Dialogflow CX: **40% higher conversation completion** and 25% fewer escalations.',
+                'Rewrote Lambda functions for Google Cloud Run as the company moved from AWS to GCP.',
+            ],
+        },
+    ],
 };
 
 // Helper to manage local storage for mock mode
