@@ -18,7 +18,7 @@ export const Contact: React.FC = () => (
                     </MagneticLink>
                 </div>
             </div>
-            <div className="anchor lg:col-span-5" data-shape="mail" aria-hidden="true" />
+            <div className="anchor lg:col-span-5" data-shape="people" aria-hidden="true" />
         </div>
         <footer className="max-w-6xl w-full mx-auto px-6 pb-10">Built with React, Tailwind and Cloudflare.</footer>
     </section>

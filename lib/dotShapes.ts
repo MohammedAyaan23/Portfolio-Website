@@ -1,5 +1,5 @@
 export type Point = [x: number, y: number, z: number];
-export type ShapeName = 'hi' | 'ribbon' | 'db' | 'chat' | 'term' | 'code' | 'steps' | 'mail';
+export type ShapeName = 'hi' | 'ribbon' | 'db' | 'chat' | 'term' | 'code' | 'steps' | 'people';
 
 const SIZE = 240;
 const GOLDEN = 0.61803399;
@@ -113,11 +113,18 @@ export function createShapes(count: number): Record<ShapeName, Point[]> {
                 g.fill();
             });
         }),
-        mail: sample(count, (g) => {
-            g.lineWidth = 10;
-            box(g, 14, 50, 212, 144, 18);
-            g.stroke();
-            path(g, [22, 62], [120, 136], [218, 62]);
+        people: sample(count, (g) => {
+            g.lineWidth = 9;
+            [[60, 64], [180, 176]].forEach(([x, y]) => {
+                g.beginPath();
+                g.arc(x, y, 47, 0, Math.PI * 2);
+                g.stroke();
+                discs(g, [x], y - 13, 13);
+                g.beginPath();
+                g.ellipse(x, y + 28, 24, 21, 0, Math.PI, Math.PI * 2);
+                g.fill();
+            });
+            path(g, [100, 101], [140, 139]);
         }),
     };
 }
@@ -135,10 +142,9 @@ export function animate(shape: ShapeName, x: number, y: number, time: number): [
         const bar = Math.floor((x + 0.43) / 0.2);
         return [0.358 - (0.358 - y) * (0.9 + 0.12 * Math.sin(time * 1.7 - bar * 0.8)), 1];
     }
-    if (shape === 'mail' && Math.abs(x) < 0.4 && y > -0.25 && y < 0.13) {
-        const onFlap = Math.abs(y + 0.24 - (0.41 - Math.abs(x)) * 0.76) < 0.07;
-        // tanh keeps the flap fully open or shut and passes quickly through the middle.
-        if (onFlap) return [-0.25 + (y + 0.25) * (0.2 + 0.8 * Math.tanh(4 * Math.cos(time * 0.9))), 1];
+    if (shape === 'people' && Math.abs(x) < 0.1 && Math.abs(y - x * 0.93) < 0.04) {
+        // A signal runs along the line that joins them.
+        return [y, 0.35 + 0.65 * Math.max(0, Math.sin(time * 4 - x * 24))];
     }
     return [y, 1];
 }

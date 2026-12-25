@@ -14,7 +14,6 @@ const NameLine: React.FC<{ text: string }> = ({ text }) => (
 export const Hero: React.FC = () => (
     <header data-bg="33 23 20" className="max-w-6xl mx-auto px-6 min-h-[calc(100vh-64px)] grid lg:grid-cols-12 items-center gap-4 py-10">
         <div className="lg:col-span-7 space-y-7">
-            <p className="inline-flex px-3 py-1 rounded-full border border-ac/40 text-ac text-sm font-semibold">Available for hire</p>
             <h1
                 aria-label={`${site.firstName} ${site.lastName}`}
                 className="text-[14vw] sm:text-8xl lg:text-[112px] font-bold leading-[.98] tracking-[-0.05em] text-ink"
