@@ -1,8 +1,10 @@
 
 /**
  * Cloudflare Worker Backend Implementation
- * Requires: Cloudflare D1, Environment Variable MASTER_KEY, JWT Secret
+ * Requires: Cloudflare D1, secrets MASTER_KEY and JWT_SECRET, variable ALLOWED_ORIGINS
  */
+
+import { createSession, isSameSecret, isValidSession, SESSION_SECONDS } from './lib/session';
 
 // Added missing D1Database and D1PreparedStatement interface definitions to fix compilation error
 interface D1Database {
@@ -20,19 +22,19 @@ export interface Env {
     DB: D1Database;
     MASTER_KEY: string;
     JWT_SECRET: string;
+    /** Comma-separated site addresses that may use the admin, e.g. "https://example.com" */
+    ALLOWED_ORIGINS?: string;
 }
 
-// Simple base64 decode/encode for simulation of JWT in this snippet 
-// (In production, use crypto.subtle for real JWT)
-const createToken = (payload: any) => btoa(JSON.stringify({ ...payload, exp: Date.now() + 3600000 }));
-const verifyToken = (token: string) => {
-    try {
-        const data = JSON.parse(atob(token));
-        return data.exp > Date.now();
-    } catch {
-        return false;
-    }
-};
+// Shorter values are refused, which also rules out the keys that were once committed to git.
+const MIN_MASTER_KEY = 16;
+const MIN_JWT_SECRET = 32;
+
+const isConfigured = (env: Env) =>
+    (env.MASTER_KEY?.length ?? 0) >= MIN_MASTER_KEY && (env.JWT_SECRET?.length ?? 0) >= MIN_JWT_SECRET;
+
+const sessionCookie = (value: string, maxAge: number) =>
+    `auth_token=${value}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=${maxAge}`;
 
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
@@ -40,13 +42,16 @@ export default {
         const path = url.pathname;
         const method = request.method;
 
-        // CORS configuration - reflect the origin to allow credentials
-        const origin = request.headers.get('Origin') || '*';
-        const corsHeaders = {
-            'Access-Control-Allow-Origin': origin,
+        // Anyone may read the public content. Only our own sites may send the admin cookie.
+        const origin = request.headers.get('Origin');
+        const allowedOrigins = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+        const isAllowedOrigin = origin !== null && allowedOrigins.includes(origin);
+        const corsHeaders: Record<string, string> = {
+            'Access-Control-Allow-Origin': isAllowedOrigin ? origin : '*',
             'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
             'Access-Control-Allow-Headers': 'Content-Type',
-            'Access-Control-Allow-Credentials': 'true',
+            'Vary': 'Origin',
+            ...(isAllowedOrigin && { 'Access-Control-Allow-Credentials': 'true' }),
         };
 
         // Handle CORS preflight requests
@@ -55,16 +60,14 @@ export default {
         }
 
         // Helper for CORS & JSON
-        const json = (data: any, status = 200) => new Response(JSON.stringify(data), {
-            status, headers: { 'Content-Type': 'application/json', ...corsHeaders }
+        const json = (data: any, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(data), {
+            status, headers: { 'Content-Type': 'application/json', ...corsHeaders, ...headers }
         });
 
         // --- AUTH CHECK HELPERS ---
-        const getAuth = () => {
-            const cookie = request.headers.get('Cookie');
-            if (!cookie) return false;
-            const match = cookie.match(/auth_token=([^;]+)/);
-            return match ? verifyToken(match[1]) : false;
+        const getAuth = async () => {
+            const token = request.headers.get('Cookie')?.match(/(?:^|;\s*)auth_token=([^;]+)/)?.[1];
+            return token !== undefined && isConfigured(env) && isValidSession(token, env.JWT_SECRET);
         };
 
         // --- PUBLIC ROUTES ---
@@ -93,36 +96,32 @@ export default {
             });
         }
 
-        if (path === '/api/login' && method === 'POST') {
-            const { password } = await request.json() as any;
-            if (password === env.MASTER_KEY) {
-                const token = createToken({ admin: true });
-                return new Response(JSON.stringify({ success: true }), {
-                    status: 200,
-                    headers: {
-                        'Set-Cookie': `auth_token=${token}; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=3600`,
-                        'Content-Type': 'application/json',
-                        ...corsHeaders
-                    }
-                });
-            }
-            return json({
-                error: 'Unauthorized',
-                debug: {
-                    receivedPtr: password ? 'exists' : 'null',
-                    receivedLen: password?.length,
-                    storedLen: env.MASTER_KEY?.length,
-                    isMatch: password === env.MASTER_KEY
-                }
-            }, 401);
+        if (path === '/api/auth/check' && method === 'GET') {
+            return (await getAuth()) ? json({ ok: true }) : json({ ok: false }, 401);
         }
 
-        if (path === '/api/auth/check') {
-            return getAuth() ? json({ ok: true }) : json({ ok: false }, 401);
+        // Everything below changes something, so it must come from our own site.
+        if (!isAllowedOrigin) return json({ error: 'Origin not allowed' }, 403);
+
+        if (path === '/api/login' && method === 'POST') {
+            if (!isConfigured(env)) {
+                console.error(`Login is disabled: MASTER_KEY needs ${MIN_MASTER_KEY}+ and JWT_SECRET ${MIN_JWT_SECRET}+ characters`);
+                return json({ error: 'Login is not configured' }, 503);
+            }
+            const body = await request.json().catch(() => null) as { password?: unknown } | null;
+            const password = body?.password;
+            if (typeof password !== 'string' || !(await isSameSecret(password, env.MASTER_KEY, env.JWT_SECRET))) {
+                return json({ error: 'Unauthorized' }, 401);
+            }
+            return json({ success: true }, 200, { 'Set-Cookie': sessionCookie(await createSession(env.JWT_SECRET), SESSION_SECONDS) });
+        }
+
+        if (path === '/api/logout' && method === 'POST') {
+            return json({ success: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
         }
 
         // --- PROTECTED ROUTES ---
-        if (!getAuth()) return json({ error: 'Unauthorized' }, 401);
+        if (!(await getAuth())) return json({ error: 'Unauthorized' }, 401);
 
         if (path === '/api/about' && method === 'PUT') {
             const body = await request.json() as any;

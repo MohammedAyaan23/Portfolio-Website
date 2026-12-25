@@ -9,5 +9,9 @@ database_name = "portfolio_db"
 database_id = "114749f5-b14a-442f-bcb5-a6bb7f570dec"
 
 [vars]
-# Add MASTER_KEY and JWT_SECRET via `wrangler secret put` 
-# instead of defining them here for security.
+# Comma-separated addresses of the sites that may use the admin, without a trailing slash,
+# e.g. "https://example.com". Admin stays locked until this is set.
+ALLOWED_ORIGINS = ""
+
+# Set MASTER_KEY (16+ characters) and JWT_SECRET (32+ characters) with
+# `wrangler secret put <NAME>`. Never write them in this file.
