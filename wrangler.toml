@@ -11,7 +11,7 @@ database_id = "114749f5-b14a-442f-bcb5-a6bb7f570dec"
 [vars]
 # Comma-separated addresses of the sites that may use the admin, without a trailing slash,
 # e.g. "https://example.com". Admin stays locked until this is set.
-ALLOWED_ORIGINS = ""
+ALLOWED_ORIGINS = "https://portfolio-website-60v.pages.dev"
 
 # Set MASTER_KEY (16+ characters) and JWT_SECRET (32+ characters) with
 # `wrangler secret put <NAME>`. Never write them in this file.
