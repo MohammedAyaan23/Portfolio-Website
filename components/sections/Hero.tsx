@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail } from 'lucide-react';
+import { Github } from 'lucide-react';
 import { site } from '../../site.config';
 import { MagneticLink } from '../Links';
 
@@ -24,10 +24,10 @@ export const Hero: React.FC = () => (
             </h1>
             <p className="up text-xl lg:text-2xl leading-relaxed max-w-[40ch] [text-wrap:balance]">{site.tagline}</p>
             <div className="up flex flex-wrap gap-3">
-                <MagneticLink href="#contact" className="bg-ac text-onac">
-                    <Mail size={18} aria-hidden="true" /> {site.email ? 'Email me' : 'Get in touch'}
+                <MagneticLink href="#projects" className="bg-ac text-onac">See projects</MagneticLink>
+                <MagneticLink href={site.github} className="border border-line bg-pill text-ink">
+                    <Github size={18} aria-hidden="true" /> GitHub
                 </MagneticLink>
-                <MagneticLink href="#projects" className="border border-line bg-pill text-ink">See projects</MagneticLink>
             </div>
             <p className="up text-muted">{site.now}</p>
         </div>
